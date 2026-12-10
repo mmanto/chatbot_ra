@@ -43,6 +43,19 @@ def test_bot_reply_vacio_none():
     assert bot_reply("", REGLAS, default_reply="x") is None
 
 
+def test_keyword_numerico_solo_coincide_con_la_opcion():
+    reglas = [
+        {"keyword": "1", "respuesta": "opcion uno"},
+        {"keyword": "alquiler", "respuesta": "alquileres"},
+    ]
+    assert first_match(normalize("1"), reglas) == "opcion uno"
+    assert first_match(normalize("opción 1"), reglas) == "opcion uno"
+    assert first_match(normalize("quiero la opción 1"), reglas) == "opcion uno"
+    assert first_match(normalize("opción 10"), reglas) is None
+    assert first_match(normalize("16/10/2023"), reglas) is None
+    assert first_match(normalize("alquiler 2024"), reglas) == "alquileres"
+
+
 def test_acepta_objetos_con_atributos():
     class Regla:
         def __init__(self, keyword, respuesta):

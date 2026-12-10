@@ -254,7 +254,7 @@ export default function ChatPublicoPage() {
   );
 }
 
-const RE_URL = /https?:\/\/[^\s<>"']+|www\.[^\s<>"']+/gi;
+const RE_URL = /https?:\/\/[^\s<>"']+|www\.[^\s<>"']+|\/docs\/[^\s<>"']+/gi;
 
 const PUNTUACION_FINAL = ".,;:!?¡¿";
 const CIERRES: Record<string, string> = { ")": "(", "]": "[", "}": "{" };
@@ -280,7 +280,9 @@ function renderizarContenido(contenido: string, esVisitor: boolean) {
     if (idx > cursor) nodos.push(contenido.slice(cursor, idx));
     const url = limpiarUrl(match[0]);
     if (url.length > 0) {
-      const href = url.startsWith("www.") ? `https://${url}` : url;
+      const href = url.startsWith("www.")
+        ? `https://${url}`
+        : url;
       nodos.push(
         <a
           key={idx}
