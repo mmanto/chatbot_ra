@@ -17,6 +17,14 @@ class MensajePublic(BaseModel):
     created_at: datetime
 
 
+class StartIn(BaseModel):
+    model_config = ConfigDict(str_strip_whitespace=True)
+
+    nombre: str = Field(min_length=1, max_length=120)
+    apellido: str = Field(min_length=1, max_length=120)
+    dni: str = Field(pattern=r"^\d{7,8}$")
+
+
 class StartOut(BaseModel):
     token: uuid.UUID
     negocio: NegocioPublicBrief

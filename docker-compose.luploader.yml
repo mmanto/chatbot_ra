@@ -1,0 +1,34 @@
+# Publicación en el VPS de l-uploader.
+#
+# - No publica puertos en el host: Caddy alcanza los contenedores por la red
+#   externa `luploader_internal`.
+# - `web` y `api` comparten esa red con `luploader_caddy`; `db` queda aislada
+#   en la red interna del stack.
+#
+# Uso:
+#   docker compose -f docker-compose.yaml -f docker-compose.luploader.yml up -d --build
+
+services:
+  db:
+    ports: !reset []
+    networks:
+      - chatbot_ra_internal
+
+  api:
+    ports: !reset []
+    networks:
+      - chatbot_ra_internal
+      - luploader_internal
+
+  web:
+    ports: !reset []
+    networks:
+      - chatbot_ra_internal
+      - luploader_internal
+
+networks:
+  chatbot_ra_internal:
+    name: chatbot_ra_internal
+  luploader_internal:
+    external: true
+    name: luploader_internal

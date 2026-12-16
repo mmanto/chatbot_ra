@@ -10,6 +10,7 @@ import {
   ExternalLink,
   Loader2,
   Plus,
+  RefreshCw,
   Trash2,
 } from "lucide-react";
 import { toast } from "sonner";
@@ -23,6 +24,7 @@ import {
   patchNegocio,
   patchRegla,
   reorderReglas,
+  rotateApiKey,
   type Negocio,
   type Regla,
 } from "@/lib/api";
@@ -96,6 +98,7 @@ export default function NegocioDetallePage() {
         invalidar={invalidar}
       />
       <EnlaceCard negocio={negocio} />
+      <ApiKeyCard negocio={negocio} invalidar={invalidar} />
     </div>
   );
 }
@@ -591,6 +594,143 @@ function AñadirRegla({
         </Button>
       </div>
     </div>
+  );
+}
+
+function ApiKeyCard({
+  negocio,
+  invalidar,
+}: {
+  negocio: Negocio | undefined;
+  invalidar: (keys: string[][]) => void;
+}) {
+  const [origen, setOrigen] = useState("");
+  const [confirmar, setConfirmar] = useState(false);
+
+  useEffect(() => {
+    setOrigen(window.location.origin);
+  }, []);
+
+  const rotation = useMutation({
+    mutationFn: () => rotateApiKey(negocio!.id),
+    onSuccess: () => {
+      invalidar([["negocios"], ["negocio", negocio!.id]]);
+      setConfirmar(false);
+      toast.success("API key regenerada");
+    },
+    onError: (err) =>
+      toast.error(err instanceof Error ? err.message : "Error al regenerar"),
+  });
+
+  const apiKey = negocio?.api_key ?? "";
+  const endpoint = negocio ? `${origen}/api/public/${negocio.slug}/estadisticas` : "";
+  const iframeUrl =
+    negocio && apiKey && origen
+      ? `${origen}/embed/estadisticas/${negocio.slug}?api_key=${encodeURIComponent(apiKey)}`
+      : "";
+  const snippet = iframeUrl
+    ? `<iframe src="${iframeUrl}" title="Estadísticas" width="100%" height="800" style="border:0"></iframe>`
+    : "";
+
+  async function copiar(valor: string, mensaje: string) {
+    if (!valor) return;
+    try {
+      await navigator.clipboard.writeText(valor);
+      toast.success(mensaje);
+    } catch {
+      toast.error("No se pudo copiar");
+    }
+  }
+
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle>Estadísticas externas</CardTitle>
+        <CardDescription>
+          Usá la API key de este negocio para consultar las estadísticas desde otra
+          aplicación sin iniciar sesión. También podés embeber el panel con un iframe.
+        </CardDescription>
+      </CardHeader>
+      <CardContent className="space-y-4">
+        <div className="space-y-2">
+          <Label htmlFor="api_key">API key</Label>
+          <div className="flex gap-2">
+            <Input
+              id="api_key"
+              readOnly
+              value={apiKey || "…"}
+              className="font-mono text-sm"
+            />
+            <Button
+              variant="outline"
+              onClick={() => copiar(apiKey, "API key copiada")}
+              disabled={!apiKey}
+              title="Copiar API key"
+            >
+              <Copy className="h-4 w-4" />
+            </Button>
+            <Button
+              variant="outline"
+              onClick={() => setConfirmar(true)}
+              disabled={!negocio}
+              title="Regenerar API key"
+            >
+              <RefreshCw className="h-4 w-4" />
+            </Button>
+          </div>
+          <p className="text-xs text-muted-foreground">
+            Regenerarla invalida los accesos que usen la clave anterior.
+          </p>
+        </div>
+
+        <div className="space-y-2">
+          <p className="text-sm font-medium">API</p>
+          <pre className="overflow-x-auto rounded-md bg-muted p-3 text-xs">
+            {`GET ${endpoint || "…"}\nX-API-Key: ${apiKey || "…"}\n(o ?api_key=${apiKey || "…"} en la URL)`}
+          </pre>
+        </div>
+
+        <div className="space-y-2">
+          <p className="text-sm font-medium">Iframe</p>
+          <pre className="overflow-x-auto rounded-md bg-muted p-3 text-xs">
+            {snippet || "…"}
+          </pre>
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => copiar(snippet, "Código iframe copiado")}
+            disabled={!snippet}
+          >
+            <Copy className="mr-1 h-4 w-4" />
+            Copiar iframe
+          </Button>
+        </div>
+      </CardContent>
+
+      <Dialog open={confirmar} onOpenChange={setConfirmar}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Regenerar API key</DialogTitle>
+            <DialogDescription>
+              Se generará una nueva clave para “{negocio?.nombre}”. La clave anterior
+              dejará de funcionar en las integraciones que la usen.
+            </DialogDescription>
+          </DialogHeader>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setConfirmar(false)}>
+              Cancelar
+            </Button>
+            <Button
+              variant="destructive"
+              disabled={rotation.isPending}
+              onClick={() => rotation.mutate()}
+            >
+              {rotation.isPending ? "Regenerando…" : "Regenerar"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+    </Card>
   );
 }
 

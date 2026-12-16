@@ -1,4 +1,10 @@
-from app.services.bot_engine import bot_reply, first_match, normalize
+from app.services.bot_engine import (
+    bot_reply,
+    bot_reply_info,
+    bot_reply_with_opcion,
+    first_match,
+    normalize,
+)
 
 REGLAS = [
     {"keyword": "precio", "respuesta": "El precio es $10."},
@@ -24,6 +30,20 @@ def test_precedencia_por_posicion():
         {"keyword": "precio del pan", "respuesta": "segunda"},
     ]
     assert first_match(normalize("me interesa el precio del pan"), reglas) == "primera"
+
+
+def test_bot_reply_info_distingue_regla_de_default():
+    texto, desde_regla = bot_reply_info(
+        "¿cuál es el precio?", REGLAS, default_reply="default"
+    )
+    assert texto == "El precio es $10."
+    assert desde_regla is True
+
+    texto, desde_regla = bot_reply_info("hola", REGLAS, default_reply="default")
+    assert texto == "default"
+    assert desde_regla is False
+
+    assert bot_reply_info("   ", REGLAS) == (None, False)
 
 
 def test_bot_reply_sin_match_default():
@@ -64,3 +84,14 @@ def test_acepta_objetos_con_atributos():
 
     reglas = [Regla("horario", "Abrimos a las 9")]
     assert bot_reply("cuál es su horario", reglas) == "Abrimos a las 9"
+
+
+def test_bot_reply_with_opcion_devuelve_keyword_ganador():
+    assert bot_reply_with_opcion(
+        "¿cuál es el precio?", REGLAS, default_reply="default"
+    ) == ("El precio es $10.", "precio")
+    assert bot_reply_with_opcion("hola", REGLAS, default_reply="default") == (
+        "default",
+        None,
+    )
+    assert bot_reply_with_opcion("   ", REGLAS) == (None, None)

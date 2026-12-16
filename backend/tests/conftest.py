@@ -89,7 +89,7 @@ async def _clean_tables_and_seed():
     async with engine.begin() as conn:
         await conn.execute(
             text(
-                "TRUNCATE TABLE users, negocios, reglas, conversaciones, mensajes "
+                "TRUNCATE TABLE users, negocios, reglas, conversaciones, mensajes, selecciones "
                 "RESTART IDENTITY CASCADE"
             )
         )

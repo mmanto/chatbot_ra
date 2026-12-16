@@ -5,7 +5,7 @@ import uuid
 from fastapi import HTTPException, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.models.negocio import Negocio
+from app.models.negocio import Negocio, generate_api_key
 from app.repositories import negocio_repository
 from app.schemas.negocio import NegocioCreate, NegocioUpdate
 
@@ -95,6 +95,14 @@ async def actualizar(
         if campo in cambios:
             negocio.__setattr__(campo, cambios[campo])
 
+    await session.commit()
+    await session.refresh(negocio)
+    return negocio
+
+
+async def regenerar_api_key(session: AsyncSession, negocio_id: uuid.UUID) -> Negocio:
+    negocio = await obtener(session, negocio_id)
+    negocio.api_key = generate_api_key()
     await session.commit()
     await session.refresh(negocio)
     return negocio

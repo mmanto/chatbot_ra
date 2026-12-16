@@ -5,6 +5,7 @@ import {
   useEffect,
   useRef,
   useState,
+  type FormEvent,
   type ReactNode,
 } from "react";
 import { useParams } from "next/navigation";
@@ -18,9 +19,16 @@ import {
   type MensajeChat,
 } from "@/lib/api";
 import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
 
-type Estado = "cargando" | "listo" | "no-disponible" | "error";
+type Estado =
+  | "identificacion"
+  | "cargando"
+  | "listo"
+  | "no-disponible"
+  | "error";
 
 interface Sesion {
   token: string;
@@ -33,8 +41,11 @@ function keyConv(slug: string) {
 
 function leerSesion(slug: string): Sesion | null {
   if (typeof window === "undefined") return null;
+  // La sesión vive solo mientras dure la pestaña/sesión del navegador:
+  // al abrir una nueva sesión, el chat arranca sin historial previo.
+  window.localStorage.removeItem(keyConv(slug));
   try {
-    const raw = window.localStorage.getItem(keyConv(slug));
+    const raw = window.sessionStorage.getItem(keyConv(slug));
     if (!raw) return null;
     const parsed = JSON.parse(raw) as Sesion;
     return typeof parsed.token === "string" && typeof parsed.nombre === "string"
@@ -46,7 +57,7 @@ function leerSesion(slug: string): Sesion | null {
 }
 
 function guardarSesion(slug: string, sesion: Sesion) {
-  window.localStorage.setItem(keyConv(slug), JSON.stringify(sesion));
+  window.sessionStorage.setItem(keyConv(slug), JSON.stringify(sesion));
 }
 
 function iniciales(nombre: string) {
@@ -67,18 +78,23 @@ export default function ChatPublicoPage() {
 
   const [estado, setEstado] = useState<Estado>("cargando");
   const [token, setToken] = useState<string | null>(null);
-  const [nombre, setNombre] = useState("");
+  const [nombreNegocio, setNombreNegocio] = useState("");
   const [mensajes, setMensajes] = useState<MensajeChat[]>([]);
   const [texto, setTexto] = useState("");
   const [enviando, setEnviando] = useState(false);
   const [escribiendo, setEscribiendo] = useState(false);
+  const [nombre, setNombre] = useState("");
+  const [apellido, setApellido] = useState("");
+  const [dni, setDni] = useState("");
+  const [errorForm, setErrorForm] = useState<string | null>(null);
+  const [enviandoForm, setEnviandoForm] = useState(false);
   const finRef = useRef<HTMLDivElement | null>(null);
 
   const inicializar = useCallback(async () => {
     setEstado("cargando");
     const previa = leerSesion(slug);
     if (previa) {
-      setNombre(previa.nombre);
+      setNombreNegocio(previa.nombre);
       try {
         const historial = await chatHistory(slug, previa.token);
         setToken(previa.token);
@@ -91,13 +107,35 @@ export default function ChatPublicoPage() {
           setEstado("no-disponible");
           return;
         }
-        // Historial fallido por red: reintentar vía start
+        // Historial fallido por red: seguir
       }
     }
+    setEstado("identificacion");
+  }, [slug]);
+
+  async function identificar(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    const nombreLimpio = nombre.trim();
+    const apellidoLimpio = apellido.trim();
+    const dniLimpio = dni.replace(/\D/g, "");
+    if (
+      !nombreLimpio ||
+      !apellidoLimpio ||
+      !/^\d{7,8}$/.test(dniLimpio)
+    ) {
+      setErrorForm("Completá nombre, apellido y un DNI de 7 u 8 dígitos.");
+      return;
+    }
+    setErrorForm(null);
+    setEnviandoForm(true);
     try {
-      const data = await startChat(slug);
+      const data = await startChat(slug, {
+        nombre: nombreLimpio,
+        apellido: apellidoLimpio,
+        dni: dniLimpio,
+      });
       setToken(data.token);
-      setNombre(data.negocio.nombre);
+      setNombreNegocio(data.negocio.nombre);
       setMensajes(data.mensajes);
       guardarSesion(slug, { token: data.token, nombre: data.negocio.nombre });
       document.title = data.negocio.nombre;
@@ -106,10 +144,12 @@ export default function ChatPublicoPage() {
       if (err instanceof ApiError && err.status === 404) {
         setEstado("no-disponible");
       } else {
-        setEstado("error");
+        setErrorForm("No se pudo iniciar el chat. Intentá nuevamente.");
       }
+    } finally {
+      setEnviandoForm(false);
     }
-  }, [slug]);
+  }
 
   useEffect(() => {
     void inicializar();
@@ -153,6 +193,64 @@ export default function ChatPublicoPage() {
     }
   }
 
+  if (estado === "identificacion") {
+    return (
+      <div className="flex min-h-dvh items-center justify-center bg-muted/40 px-4">
+        <Card className="w-full max-w-sm">
+          <CardHeader>
+            <CardTitle>Identificate para comenzar</CardTitle>
+          </CardHeader>
+          <CardContent>
+            <form className="space-y-4" onSubmit={(e) => void identificar(e)}>
+              <div className="space-y-1.5">
+                <Label htmlFor="nombre">Nombre</Label>
+                <Input
+                  id="nombre"
+                  value={nombre}
+                  onChange={(e) => setNombre(e.target.value)}
+                  maxLength={120}
+                  autoComplete="off"
+                  required
+                />
+              </div>
+              <div className="space-y-1.5">
+                <Label htmlFor="apellido">Apellido</Label>
+                <Input
+                  id="apellido"
+                  value={apellido}
+                  onChange={(e) => setApellido(e.target.value)}
+                  maxLength={120}
+                  autoComplete="off"
+                  required
+                />
+              </div>
+              <div className="space-y-1.5">
+                <Label htmlFor="dni">DNI</Label>
+                <Input
+                  id="dni"
+                  value={dni}
+                  onChange={(e) => setDni(e.target.value)}
+                  inputMode="numeric"
+                  autoComplete="off"
+                  maxLength={8}
+                  required
+                />
+              </div>
+              {errorForm ? (
+                <p role="alert" className="text-sm text-destructive">
+                  {errorForm}
+                </p>
+              ) : null}
+              <Button type="submit" className="w-full" disabled={enviandoForm}>
+                {enviandoForm ? "Iniciando…" : "Comenzar"}
+              </Button>
+            </form>
+          </CardContent>
+        </Card>
+      </div>
+    );
+  }
+
   if (estado === "no-disponible") {
     return (
       <div className="flex min-h-dvh items-center justify-center bg-muted/40 px-4">
@@ -187,11 +285,15 @@ export default function ChatPublicoPage() {
         {/* Header */}
         <header className="flex items-center gap-3 border-b bg-background px-4 py-3">
           <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-primary font-semibold text-primary-foreground">
-            {nombre ? iniciales(nombre) : <MessageCircle className="h-5 w-5" />}
+            {nombreNegocio ? (
+              iniciales(nombreNegocio)
+            ) : (
+              <MessageCircle className="h-5 w-5" />
+            )}
           </span>
           <div className="min-w-0">
             <p className="truncate font-semibold leading-tight">
-              {nombre || "Cargando…"}
+              {nombreNegocio || "Cargando…"}
             </p>
             <p className="flex items-center gap-1.5 text-xs text-muted-foreground">
               <span className="inline-block h-2 w-2 rounded-full bg-primary" />

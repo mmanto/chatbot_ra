@@ -1,27 +1,30 @@
 import uuid
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, Query
+from fastapi import APIRouter, Depends, Header, Query
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.db.session import get_db
+from app.schemas.estadistica import EstadisticasOut
 from app.schemas.public import (
     MensajePublic,
     MessageIn,
     MessageOut,
+    StartIn,
     StartOut,
 )
-from app.services import chat_service
+from app.services import chat_service, estadistica_service
 
 router = APIRouter(prefix="/public", tags=["public"])
 
 
-@router.get("/{slug}/start", response_model=StartOut)
+@router.post("/{slug}/start", response_model=StartOut)
 async def start_chat(
     slug: str,
+    body: StartIn,
     db: Annotated[AsyncSession, Depends(get_db)],
 ) -> StartOut:
-    resultado = await chat_service.iniciar(db, slug)
+    resultado = await chat_service.iniciar(db, slug, body)
     return StartOut(
         token=resultado["token"],
         negocio=resultado["negocio"],
@@ -48,3 +51,17 @@ async def chat_history(
 ) -> list[MensajePublic]:
     mensajes = await chat_service.historial(db, slug, token, limit)
     return [MensajePublic.model_validate(m) for m in mensajes]
+
+
+@router.get("/{slug}/estadisticas", response_model=EstadisticasOut)
+async def estadisticas_publicas(
+    slug: str,
+    db: Annotated[AsyncSession, Depends(get_db)],
+    api_key: str | None = Query(default=None),
+    anio: int | None = Query(default=None, ge=2000, le=2100),
+    mes: int | None = Query(default=None, ge=1, le=12),
+    x_api_key: Annotated[str | None, Header(alias="X-API-Key")] = None,
+) -> EstadisticasOut:
+    return await estadistica_service.obtener_publico(
+        db, slug, x_api_key or api_key, anio, mes
+    )

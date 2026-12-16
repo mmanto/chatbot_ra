@@ -21,6 +21,7 @@ async def get_by_slug(session: AsyncSession, slug: str) -> Negocio | None:
     return await session.scalar(select(Negocio).where(Negocio.slug == slug))
 
 
+
 async def exists_slug(
     session: AsyncSession, slug: str, exclude_id: uuid.UUID | None = None
 ) -> bool:

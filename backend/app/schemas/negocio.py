@@ -30,6 +30,7 @@ class NegocioOut(BaseModel):
     id: uuid.UUID
     slug: str
     nombre: str
+    api_key: str
     greeting: str | None
     default_reply: str | None
     activo: bool

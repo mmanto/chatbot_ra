@@ -47,12 +47,28 @@ export default function PanelLayout({ children }: { children: React.ReactNode })
     <div className="min-h-dvh bg-muted/40">
       <header className="sticky top-0 z-20 border-b bg-background">
         <div className="mx-auto flex h-14 max-w-6xl items-center justify-between px-4">
-          <Link href="/panel" className="flex items-center gap-2">
-            <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-primary text-primary-foreground">
-              <MessageCircle className="h-4 w-4" />
-            </span>
-            <span className="font-semibold">Autoresponder</span>
-          </Link>
+          <div className="flex items-center gap-6">
+            <Link href="/panel" className="flex items-center gap-2">
+              <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-primary text-primary-foreground">
+                <MessageCircle className="h-4 w-4" />
+              </span>
+              <span className="font-semibold">Autoresponder</span>
+            </Link>
+            <nav className="flex items-center gap-4 text-sm">
+              <Link
+                href="/panel/negocios"
+                className="text-muted-foreground transition-colors hover:text-foreground"
+              >
+                Negocios
+              </Link>
+              <Link
+                href="/panel/estadisticas"
+                className="text-muted-foreground transition-colors hover:text-foreground"
+              >
+                Estadísticas
+              </Link>
+            </nav>
+          </div>
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
               <Button variant="ghost" className="text-sm">

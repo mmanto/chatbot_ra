@@ -19,7 +19,13 @@ def normalize(text: str) -> str:
     return " ".join(text.split())
 
 
-def first_match(normalized_message: str, reglas: Sequence) -> str | None:
+def _regla_keyword_respuesta(regla) -> tuple[str, str | None]:
+    if isinstance(regla, dict):
+        return regla.get("keyword", ""), regla.get("respuesta")
+    return regla.keyword, regla.respuesta
+
+
+def _first_match_regla(normalized_message: str, reglas: Sequence):
     """Primera regla (por orden de la secuencia) cuyo keyword está contenido.
 
     Un keyword puramente numérico (ej. "1") solo coincide si el mensaje es ese
@@ -27,15 +33,10 @@ def first_match(normalized_message: str, reglas: Sequence) -> str | None:
     se confunde con la opción 1.
 
     `reglas` acepta objetos con `.keyword`/`.respuesta` o dicts.
-    Devuelve la `respuesta` o None.
+    Devuelve la regla ganadora o None.
     """
     for regla in reglas:
-        if isinstance(regla, dict):
-            keyword = regla.get("keyword", "")
-            respuesta = regla.get("respuesta")
-        else:
-            keyword = regla.keyword
-            respuesta = regla.respuesta
+        keyword, _ = _regla_keyword_respuesta(regla)
         if not keyword:
             continue
 
@@ -53,16 +54,46 @@ def first_match(normalized_message: str, reglas: Sequence) -> str | None:
                 continue
         elif normalized_keyword not in normalized_message:
             continue
-        return respuesta
+        return regla
     return None
+
+
+def first_match(normalized_message: str, reglas: Sequence) -> str | None:
+    """Primera regla (por orden de la secuencia) cuyo keyword está contenido.
+
+    Devuelve la `respuesta` o None.
+    """
+    regla = _first_match_regla(normalized_message, reglas)
+    if regla is None:
+        return None
+    _, respuesta = _regla_keyword_respuesta(regla)
+    return respuesta
+
+
+def bot_reply_with_opcion(
+    text: str, reglas: Sequence, default_reply: str | None = None
+) -> tuple[str | None, str | None]:
+    """Responde y devuelve el keyword de la regla ganadora (o None)."""
+    normalized = normalize(text)
+    if not normalized:
+        return None, None
+    regla = _first_match_regla(normalized, reglas)
+    if regla is not None:
+        keyword, respuesta = _regla_keyword_respuesta(regla)
+        if respuesta is not None:
+            return respuesta, keyword
+    return (default_reply if default_reply else None), None
+
+
+def bot_reply_info(
+    text: str, reglas: Sequence, default_reply: str | None = None
+) -> tuple[str | None, bool]:
+    """Responde y distingue si la respuesta vino de una regla o del default."""
+    respuesta, opcion = bot_reply_with_opcion(text, reglas, default_reply)
+    return respuesta, opcion is not None
 
 
 def bot_reply(text: str, reglas: Sequence, default_reply: str | None = None) -> str | None:
     """Responde según reglas; si nada coincide usa `default_reply`; None si no hay respuesta."""
-    normalized = normalize(text)
-    if not normalized:
-        return None
-    respuesta = first_match(normalized, reglas)
-    if respuesta is None:
-        respuesta = default_reply
-    return respuesta if respuesta else None
+    respuesta, _ = bot_reply_info(text, reglas, default_reply)
+    return respuesta

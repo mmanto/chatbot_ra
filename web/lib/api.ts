@@ -4,6 +4,7 @@ export interface Negocio {
   id: string;
   slug: string;
   nombre: string;
+  api_key: string;
   greeting: string | null;
   default_reply: string | null;
   activo: boolean;
@@ -31,6 +32,48 @@ export interface StartResult {
   token: string;
   negocio: { slug: string; nombre: string };
   mensajes: MensajeChat[];
+}
+
+export interface ConteoAnio {
+  anio: number;
+  cantidad: number;
+}
+
+export interface ConteoMes {
+  anio: number;
+  mes: number;
+  cantidad: number;
+}
+
+export interface ConteoOpcion {
+  opcion: string;
+  cantidad: number;
+}
+
+export interface CiudadanoEstadistica {
+  nombre: string;
+  apellido: string;
+  dni: string;
+  created_at: string;
+  opciones: string[];
+}
+
+export interface CiudadanoConteo {
+  nombre: string;
+  apellido: string;
+  dni: string;
+  cantidad_contactos: number;
+}
+
+export interface Estadisticas {
+  total_contactos: number;
+  total_ciudadanos: number;
+  anios_disponibles: number[];
+  por_anio: ConteoAnio[];
+  por_mes: ConteoMes[];
+  por_opcion: ConteoOpcion[];
+  por_ciudadano: CiudadanoConteo[];
+  ciudadanos: CiudadanoEstadistica[];
 }
 
 export class ApiError extends Error {
@@ -93,6 +136,9 @@ export const patchNegocio = (id: string, patch: Partial<Negocio>) =>
 
 export const deleteNegocio = (id: string) => request<void>(`/negocios/${id}`, json("DELETE", undefined));
 
+export const rotateApiKey = (id: string) =>
+  request<Negocio>(`/negocios/${id}/api-key/rotate`, json("POST", undefined));
+
 // ── Reglas ────────────────────────────────────────────────────────────
 export const listReglas = (negocioId: string) => request<Regla[]>(`/negocios/${negocioId}/reglas`);
 
@@ -108,10 +154,39 @@ export const reorderReglas = (negocioId: string, reglaIds: string[]) =>
   request<Regla[]>(`/negocios/${negocioId}/reglas/orden`, json("PUT", { regla_ids: reglaIds }));
 
 // ── Chat público ──────────────────────────────────────────────────────
-export const startChat = (slug: string) => request<StartResult>(`/public/${slug}/start`);
+export const startChat = (
+  slug: string,
+  datos: { nombre: string; apellido: string; dni: string }
+) => request<StartResult>(`/public/${slug}/start`, json("POST", datos));
 
 export const sendMessage = (slug: string, token: string, contenido: string) =>
   request<{ reply: string | null }>(`/public/${slug}/message`, json("POST", { token, contenido }));
 
 export const chatHistory = (slug: string, token: string) =>
   request<MensajeChat[]>(`/public/${slug}/history?token=${encodeURIComponent(token)}`);
+
+// ── Estadísticas ──────────────────────────────────────────────────────
+export const getEstadisticas = (
+  negocioId: string,
+  filtros?: { anio?: number; mes?: number }
+) => {
+  const params = new URLSearchParams({ negocio_id: negocioId });
+  if (filtros?.anio !== undefined) params.set("anio", String(filtros.anio));
+  if (filtros?.mes !== undefined) params.set("mes", String(filtros.mes));
+  return request<Estadisticas>(`/estadisticas?${params.toString()}`);
+};
+
+export const getEstadisticasPublicas = (
+  slug: string,
+  apiKey: string,
+  filtros?: { anio?: number; mes?: number }
+) => {
+  const params = new URLSearchParams();
+  if (filtros?.anio !== undefined) params.set("anio", String(filtros.anio));
+  if (filtros?.mes !== undefined) params.set("mes", String(filtros.mes));
+  const query = params.toString();
+  return request<Estadisticas>(
+    `/public/${slug}/estadisticas${query ? `?${query}` : ""}`,
+    { headers: { "X-API-Key": apiKey } }
+  );
+};

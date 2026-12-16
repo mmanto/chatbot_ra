@@ -20,9 +20,10 @@ async function hasValidSession(request: NextRequest): Promise<boolean> {
 export async function middleware(request: NextRequest) {
   const pathname = request.nextUrl.pathname;
 
-  // /c/* (chat público) y /api/* nunca se interceptan; tampoco assets.
+  // /c/* (chat público), /embed/* y /api/* nunca se interceptan; tampoco assets.
   if (
     pathname.startsWith("/c/") ||
+    pathname.startsWith("/embed") ||
     pathname.startsWith("/api") ||
     pathname.startsWith("/_next") ||
     pathname === "/favicon.ico"

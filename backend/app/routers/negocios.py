@@ -52,6 +52,16 @@ async def actualizar_negocio(
     return NegocioOut.model_validate(negocio)
 
 
+@router.post("/negocios/{negocio_id}/api-key/rotate", response_model=NegocioOut)
+async def rotar_api_key(
+    negocio_id: uuid.UUID,
+    db: Annotated[AsyncSession, Depends(get_db)],
+    _: Operator,
+) -> NegocioOut:
+    negocio = await negocio_service.regenerar_api_key(db, negocio_id)
+    return NegocioOut.model_validate(negocio)
+
+
 @router.delete("/negocios/{negocio_id}", status_code=status.HTTP_204_NO_CONTENT)
 async def eliminar_negocio(
     negocio_id: uuid.UUID,
